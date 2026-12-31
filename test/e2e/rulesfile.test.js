@@ -1,5 +1,5 @@
 /**
- * rulesfile.test.js — E2E tests for a hand-edited extension/rules.json (as described in MANUAL.md).
+ * rulesfile.test.js — E2E tests for a hand-edited extension/rules.json.
  *
  * Purpose: the simple {"word": "replacement"} format must work for a fresh install, and a broken
  * file (typo) must produce a clear message on the options page instead of failing silently.
