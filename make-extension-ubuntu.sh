@@ -23,8 +23,10 @@ fail() {
   exit 1
 }
 
-# True when running inside WSL (Windows Subsystem for Linux).
+# True when running inside WSL (Windows Subsystem for Linux). A container on WSL has the same kernel
+# but not its tools, so it does not count.
 is_wsl() {
+  command -v wslpath >/dev/null || return 1
   [ -n "${WSL_DISTRO_NAME:-}" ] || grep -qi microsoft /proc/version 2>/dev/null
 }
 

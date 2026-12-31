@@ -1,6 +1,7 @@
 # Instructions for AI agents
 
-This is the owner's personal all-in-one browser extension for Vivaldi (Chromium, Manifest V3). Useful small tools are rebuilt here as parts of one extension, so that only this one has to be
+YAExtension is the owner's personal all-in-one browser extension for Vivaldi (Chromium, Manifest V3).
+Useful small tools are rebuilt here as parts of one extension, so that only this one has to be
 installed. More tools will follow.
 
 This file is the only documentation. Keep it short and true: update it in the same commit as the
@@ -46,6 +47,9 @@ Everything is in `chrome.storage.local`, which belongs to the extension ID:
 
 - Never change `key` in `manifest.json` (it fixes the extension ID) and never rename a storage key.
   Either one makes all rules disappear.
+- The extension was called Word Replacer first, which is now its first tool. These old names must stay:
+  the `wr.` storage keys, the export format `vivaldi-word-replacer`, and the output folder
+  `word-replacer` with its marker file, because Vivaldi loads the extension from that folder.
 - Change settings only with `WRSettings.updateSettings()`. It holds a lock, so changes cannot
   overwrite each other, and it makes the backups. Before replacing a lot at once, pass a reason, which
   forces a backup. The only exception is `saveNowSync()` in the options page, for closing the tab.
@@ -54,7 +58,7 @@ Everything is in `chrome.storage.local`, which belongs to the extension ID:
   exported files) and keep reading every older version. The test with data from version 1.0.0 must
   stay as it is and keep passing.
 - A new tool stores its data under its own key, `wr.<tool>`, never inside `wr.settings`.
-- **The GitHub repository is public.** Never commit the owner's words, exported rule files, company
+- **The GitHub repository and its releases are public.** Never commit the owner's words, exported rule files, company
   names, internal links or account details. `extension/rules.json` holds only 3 neutral examples, all
   switched off, and tests use neutral words.
 
@@ -72,7 +76,8 @@ extension/                 the folder that is loaded in Vivaldi; plain scripts, 
                            (in pages), background (menus, badge), options (its settings tab)
   features/leetcode/       api (questions to LeetCode), content (dislike count), popup (copy buttons)
   rules.json               example rules for a first install
-make-extension-*, scripts/ build the ZIP and the folder to load
+make-extension-*, scripts/ build the ZIP and the folder to load; release.sh publishes a new version
+.github/workflows/         tests every pull request, releases after a merge into main
 test/                      unit (Node), e2e (Playwright, offline), smoke (real Vivaldi)
 ```
 
@@ -119,9 +124,14 @@ npm run test:all        # unit + E2E, about half a minute
 npm run test:vivaldi    # Word Replacer in the real Vivaldi, from WSL, with a throwaway profile
 ```
 
+**Release:** merging into `main` does it. When `version` in `manifest.json` is new, GitHub Actions runs
+the tests and publishes the release `v<version>` with `YAExtension-<version>.zip`. A merge that leaves
+`extension/` alone publishes nothing. A pull request that changes `extension/` without a new version
+fails.
+
 **Install or update (the owner does this):** run `bash make-extension-ubuntu.sh` in WSL or Ubuntu, or
-double-click `make-extension-windows.cmd`. Then open `vivaldi://extensions` and click ⟳ on the
-extension. The first time: turn on Developer mode, click **Load unpacked** and choose the folder that
+double-click `make-extension-windows.cmd`, or replace the files in the loaded folder with those from the
+release ZIP. Then open `vivaldi://extensions` and click ⟳ on the extension. The first time: turn on Developer mode, click **Load unpacked** and choose the folder that
 the script shows. Never click **Remove**: that deletes the rules and their backups.
 
 **Check by hand on the real site (the owner does this after a change to the LeetCode tools):**
@@ -134,17 +144,18 @@ the script shows. Never click **Remove**: that deletes the rules and their backu
 
 - Start with this file, `git status` and `git log`. Commit messages say what changed, why, and what
   was not verified.
-- Never commit to `main`: use a branch and a pull request.
-- Commit as `xrta93 <xrta93@users.noreply.github.com>`, so that no real e-mail address becomes public,
-  and end the message with `Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>`.
+- Never commit to `main`: use a branch and a pull request. Merge only when the owner asked for it and
+  the checks have passed. Never request a reviewer: that sends an unwanted e-mail.
+- **This repository uses the GitHub account `sidexhustle`**, set up in its own Git config, with an e-mail
+  address that is safe to publish. Another AI on this computer uses another account. So never run
+  `gh auth switch`, `gh auth login`, `gh auth logout` or `git config --global`. Git already uses the right
+  account here; give `gh` the right one for a single command, and never print the token:
+  `GH_TOKEN="$(gh auth token --user sidexhustle)" gh pr list`
+- End commit messages with `Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>`.
 - Raise `version` in `manifest.json` whenever `extension/` changes. The backup before an update and the
   setup of a new version depend on it.
 - Done means: `npm run test:all` passes, a fixed bug has a test that failed before, this file is up to
   date, everything is committed, temporary files are gone, and the owner knows what to check by hand.
-
-**State on 2026-12-31** (update or remove this when it changes): the work since 1.0.0 is on the local
-branch `all-in-one` and exists only on the owner's computer. It has not been pushed: the GitHub account
-signed in there can only read the repository.
 
 ## 8. Known risks
 
@@ -164,4 +175,5 @@ signed in there can only read the repository.
   the tests before the owner reloads it.
 - **Closing the options page during a save** writes without the lock. A change made elsewhere in that
   same moment could be lost.
-- **Nothing runs the tests automatically.** They only help when an agent runs them.
+- **GitHub Actions tests against stubs only.** It cannot notice a problem on the real LeetCode or in the
+  real Vivaldi (`npm run test:vivaldi` runs only on the owner's computer).
