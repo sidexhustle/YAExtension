@@ -25,7 +25,7 @@ chrome.storage.local.get(SET_UP_KEY).then((data) => {
 
 /** Runs the setup at most once per start of this worker, whichever trigger comes first. */
 function setUpOnce() {
-  setUpRun ??= setUp().catch((e) => console.error('[Extension] setup failed', e));
+  setUpRun ??= setUp().catch((e) => console.error('[YAExtension] setup failed', e));
 }
 
 /** Sets up every tool, then updates the open tabs. */

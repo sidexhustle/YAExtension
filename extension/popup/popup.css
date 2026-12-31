@@ -45,6 +45,9 @@ h2 {
   margin: 14px 0 6px;
   color: var(--muted);
 }
+header + h2 {
+  margin-top: 0;
+}
 .row {
   display: flex;
   justify-content: space-between;

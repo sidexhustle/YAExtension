@@ -1,7 +1,7 @@
 /**
  * make-extension.test.js — Tests for make-extension-ubuntu.sh and make-extension-windows.cmd/.ps1.
  *
- * Purpose: both scripts must (1) build word-replacer-extension.zip with the extension files at its
+ * Purpose: both scripts must (1) build YAExtension.zip with the extension files at its
  * root, (2) extract it into <out>/word-replacer identical to extension/ (+ marker file),
  * (3) replace their own previous output cleanly, and (4) refuse to delete a folder they did not
  * create or one that overlaps the source. They run on a temporary copy of the project, never on
@@ -20,6 +20,7 @@ const { spawnSync } = require('node:child_process');
 const ROOT = path.resolve(__dirname, '..', '..');
 const EXT = path.join(ROOT, 'extension');
 const MARKER = 'DEPLOYED-BY-WORD-REPLACER.txt';
+const OLD_ZIP = 'word-replacer-extension.zip'; // its name before version 1.3.0
 
 /** Lists files below dir as sorted relative paths with forward slashes. */
 function listFiles(dir) {
@@ -71,13 +72,14 @@ function readZip(file) {
 /** Asserts that <out> holds a correct ZIP and an extracted folder identical to extension/. */
 function assertOutput(out) {
   const files = listFiles(EXT);
-  const entries = readZip(path.join(out, 'word-replacer-extension.zip'));
+  const entries = readZip(path.join(out, 'YAExtension.zip'));
   assert.deepEqual(entries.map((e) => e.name).sort(), files, 'ZIP: same files, at the root, "/" separators');
   for (const e of entries) {
     const original = fs.readFileSync(path.join(EXT, e.name));
     assert.ok(e.data.equals(original), `ZIP: ${e.name} content`);
     assert.equal(e.crc, crc32(original), `ZIP: ${e.name} CRC`);
   }
+  assert.equal(fs.existsSync(path.join(out, OLD_ZIP)), false, 'no outdated ZIP is left');
   const target = path.join(out, 'word-replacer');
   assert.deepEqual(listFiles(target), [...files, MARKER].sort(), 'extracted folder = extension/ + marker');
   for (const f of files) assert.ok(fs.readFileSync(path.join(target, f)).equals(fs.readFileSync(path.join(EXT, f))), f);
@@ -113,11 +115,12 @@ test('Ubuntu script: builds the ZIP + extension folder and shows where they are'
   const out = path.join(tmp, 'out');
   const r = runUbuntu(project, out);
   assert.equal(r.status, 0, r.stderr);
-  assert.match(r.stdout, /ZIP file .*word-replacer-extension\.zip/);
+  assert.match(r.stdout, /ZIP file .*YAExtension\.zip/);
   assert.match(r.stdout, /Extension folder .*word-replacer/);
   assertOutput(out);
 
   fs.writeFileSync(path.join(out, 'word-replacer', 'stale.txt'), 'old');
+  fs.writeFileSync(path.join(out, OLD_ZIP), 'old');
   const again = runUbuntu(project, out);
   assert.equal(again.status, 0, again.stderr);
   assert.equal(fs.existsSync(path.join(out, 'word-replacer', 'stale.txt')), false, 're-run gives a clean copy');
@@ -179,6 +182,7 @@ test('Windows script: double-click launcher builds the ZIP + extension folder', 
   assertOutput(out);
 
   fs.writeFileSync(path.join(out, 'word-replacer', 'stale.txt'), 'old');
+  fs.writeFileSync(path.join(out, OLD_ZIP), 'old');
   const again = runPs1(project, out);
   assert.equal(again.status, 0, again.stdout + again.stderr);
   assert.equal(fs.existsSync(path.join(out, 'word-replacer', 'stale.txt')), false);
