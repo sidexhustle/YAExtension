@@ -64,11 +64,12 @@ Everything is in `chrome.storage.local`, which belongs to the extension ID:
 extension/                 the folder that is loaded in Vivaldi; plain scripts, no build step
   manifest.json            extension ID, permissions, which script runs on which site
   core/background.js       the only background worker: sets up the tools, updates open tabs
-  core/features.js         the tools that have a switch in the popup
+  core/features.js         list of the tools for one website, and their switches
   core/site-request.js     the only way to send a request
-  popup/                   toolbar popup, shared by all tools
+  popup/                   toolbar popup: Word Replacer and the tools of the current website
+  options/                 settings page: one tab per tool
   features/word-replacer/  engine (matching), settings (data and backups), content and shadow-hook
-                           (in pages), background (menus, badge), options/ (rules page)
+                           (in pages), background (menus, badge), options (its settings tab)
   features/leetcode/       api (questions to LeetCode), content (dislike count), popup (copy buttons)
   rules.json               example rules for a first install
 make-extension-*, scripts/ build the ZIP and the folder to load
@@ -81,14 +82,18 @@ have changed since).
 
 ## 4. Adding a tool
 
+The popup shows only what works on the current website. Everything that can be configured is on the
+settings page, where every tool has a tab.
+
 1. Check the licence of the original. Without one, do not copy code: rebuild the idea.
 2. Put the code in `extension/features/<name>/`, each file wrapped in a function, with shared names on
    `globalThis.WR…`.
 3. Add a `content_scripts` entry for one exact site to `manifest.json`: first `core/features.js`, then
    `core/site-request.js` if it needs requests, then the tool.
-4. Add it to `LIST` in `core/features.js`, and its popup switch appears. A tool that only acts on a
-   click in the popup needs no switch: give it a section in `popup/popup.html` and a
-   `features/<name>/popup.js` with `init(tab)`, called from `popup/popup.js`.
+4. Add it to `TOOLS` in `core/features.js`: name, site, switches. Its settings tab, and its switches in
+   the popup on its own website, then appear by themselves. For buttons in the popup, add a hidden
+   section to `popup/popup.html` and a `features/<name>/popup.js` with `init(tab)`, called from
+   `popup/popup.js`, that shows it only where it works.
 5. Obey the switch at once. Clean up the page when a newer copy starts or the extension goes away,
    because open tabs get the scripts again after every reload. `features/leetcode/content.js` is the
    example to follow.
@@ -144,7 +149,7 @@ signed in there can only read the repository.
 ## 8. Known risks
 
 - **Removing the extension or losing the browser profile deletes the rules and all backups.** Only an
-  exported file survives (**Manage rules… → Export rules**). Doing that automatically would need a new
+  exported file survives (**Settings → Export rules**). Doing that automatically would need a new
   permission.
 - **The build script replaces the whole folder that Vivaldi loads**, including anything the owner put
   there, such as a `rules.json` with real words.

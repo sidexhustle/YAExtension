@@ -60,6 +60,16 @@ test('each tool runs on exactly one https site; only Word Replacer runs everywhe
   }
 });
 
+test('every site a tool runs on is in the list that the popup and the settings page use', () => {
+  const page = {};
+  vm.runInNewContext(read('core/features.js'), page);
+  for (const { matches } of manifest.content_scripts) {
+    const url = matches[0].replace('/*', '/');
+    if (url !== '<all_urls>') assert.equal(page.WRFeatures.toolsFor(url).length > 0, true, `${url} is missing in TOOLS`);
+  }
+  assert.equal(page.WRFeatures.toolsFor('https://leetcode.com.example.com/').length, 0);
+});
+
 test('the manifest keeps extension pages offline and asks for no new permission', () => {
   assert.deepEqual(manifest.content_security_policy, { extension_pages: "default-src 'self'" });
   assert.deepEqual(manifest.permissions, ['storage', 'scripting', 'contextMenus']);

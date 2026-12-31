@@ -10,7 +10,7 @@ const { describe, before, beforeEach, after, test } = require('node:test');
 const assert = require('node:assert/strict');
 const H = require('./harness.js');
 
-const OPTIONS_URL = `chrome-extension://${H.EXTENSION_ID}/features/word-replacer/options/options.html`;
+const { OPTIONS_URL } = H;
 const PROBLEM = '/problems/two-sum/';
 
 describe('network rule', () => {
@@ -48,14 +48,17 @@ describe('network rule', () => {
       const page = await browser.context.newPage();
       await page.goto(url);
       const popup = await H.openPopup(browser, page);
-      assert.equal(await popup.isVisible('#leetcode'), false);
-      for (const id of ['#enabled', '#siteActive', '#feature-leetcodeDislikes']) {
+      assert.doesNotMatch(await popup.innerText('body'), /LeetCode/, 'not even shown here');
+      for (const id of ['#enabled', '#siteActive']) {
         await popup.click(id);
         await popup.click(id);
       }
       const options = await browser.context.newPage();
       await options.goto(OPTIONS_URL);
       await options.click('[data-surface="title"]');
+      await options.click('#tabs >> text=LeetCode');
+      await options.click('#feature-leetcodeDislikes');
+      await options.click('#feature-leetcodeDislikes');
       await browser.sw.evaluate(() => self.setUp());
       await page.click('#down');
       await page.evaluate(() => document.body.append('changed'));

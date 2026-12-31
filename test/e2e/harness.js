@@ -23,6 +23,7 @@ const EXT_DIR = path.join(ROOT, 'extension');
 const FIXTURES = path.join(__dirname, 'fixtures');
 const BUILD = path.join(__dirname, '.build');
 const EXTENSION_ID = 'cjaaplbkmdlkoaaonecnomdahnifbdpj';
+const OPTIONS_URL = `chrome-extension://${EXTENSION_ID}/options/options.html`;
 /** Only local test servers can be reached: tests must never contact real websites. */
 const OFFLINE_ARGS = [
   '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE *.localhost, EXCLUDE 127.0.0.1',
@@ -255,6 +256,7 @@ module.exports = {
   ROOT,
   EXT_DIR,
   EXTENSION_ID,
+  OPTIONS_URL,
   OFFLINE_ARGS,
   buildBundles,
   startServer,

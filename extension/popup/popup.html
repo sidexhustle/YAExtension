@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- popup.html — Toolbar popup: global on/off, per-site on/off, live count, link to options, extra tools. -->
+<!-- popup.html — Toolbar popup: Word Replacer, the tools that work on the current website, link to the settings. -->
 <html lang="en">
   <head>
     <meta charset="utf-8" />
@@ -26,18 +26,16 @@
     <p id="count" class="count"></p>
     <p id="rulesInfo" class="muted"></p>
 
-    <button id="openOptions" type="button">Manage rules…</button>
-
+    <!-- popup.js adds the tools of the current website; the section below is the LeetCode tool's own. -->
+    <div id="tools"></div>
     <section id="leetcode" hidden>
-      <h2>This LeetCode problem</h2>
       <button id="copyMarkdown" type="button">Copy Markdown link</button>
       <button id="copySubmission" type="button">Copy latest submission link</button>
       <textarea id="copyText" rows="3" aria-label="Copied text, editable" spellcheck="false" hidden></textarea>
       <p id="copyStatus" class="muted" role="status"></p>
     </section>
 
-    <h2>Other tools</h2>
-    <div id="features"></div>
+    <button id="openOptions" type="button">Settings</button>
 
     <script src="../features/word-replacer/engine.js"></script>
     <script src="../features/word-replacer/settings.js"></script>

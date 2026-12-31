@@ -19,7 +19,7 @@ const RULES = [
   { from: 'banana', to: 'B2' },
   { from: 'cat', to: 'cats' },
 ];
-const OPTIONS_URL = `chrome-extension://${H.EXTENSION_ID}/features/word-replacer/options/options.html`;
+const { OPTIONS_URL } = H;
 const POPUP_URL = `chrome-extension://${H.EXTENSION_ID}/popup/popup.html`;
 
 describe('background, popup and options page', () => {

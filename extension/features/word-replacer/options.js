@@ -1,5 +1,5 @@
 /**
- * options.js — Logic of the options page.
+ * features/word-replacer/options.js — Logic of the Word Replacer tab on the settings page.
  *
  * Purpose: edit rules (find / replace with / match mode / on-off), choose where replacements
  * apply, manage disabled sites, export/import rules files and import the bundled
@@ -13,6 +13,7 @@
 
   const Engine = globalThis.WREngine;
   const Settings = globalThis.WRSettings;
+  const { setStatus } = globalThis.WROptions; // options/options.js
   const $ = (id) => document.getElementById(id);
   const SAVE_DELAY_MS = 400;
 
@@ -31,20 +32,10 @@
   let editCount = 0;
   /** The row deleted last ({ rule, index }), for "Undo delete". */
   let lastDeleted = null;
-  let statusTimer = 0;
 
   // ---------------------------------------------------------------------------------------------
   // Small helpers
   // ---------------------------------------------------------------------------------------------
-
-  /** Shows a short status message in the header. */
-  function setStatus(text, isError) {
-    const el = $('status');
-    el.textContent = text;
-    el.classList.toggle('error', Boolean(isError));
-    clearTimeout(statusTimer);
-    if (text && !isError) statusTimer = setTimeout(() => (el.textContent = ''), 2500);
-  }
 
   /** Creates an empty rule for a new table row. */
   function newRule(from) {

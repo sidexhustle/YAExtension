@@ -120,6 +120,9 @@ button:hover {
 button + button {
   margin-top: 6px;
 }
+#openOptions {
+  margin-top: 12px;
+}
 textarea {
   display: block;
   width: 100%;

@@ -189,11 +189,42 @@ describe('LeetCode tools', () => {
     await page.close();
   });
 
-  test('the copy buttons stay hidden away from LeetCode problems', async () => {
+  test('the popup shows LeetCode only on leetcode.com, and the copy buttons only on a problem', async () => {
+    const other = await browser.context.newPage();
+    await other.goto(`http://127.0.0.1:${srv.port}/static.html`);
+    const otherPopup = await H.openPopup(browser, other);
+    assert.doesNotMatch(await otherPopup.innerText('body'), /LeetCode/);
+
     const page = await open('/problemset/');
     const popup = await H.openPopup(browser, page);
+    assert.equal(await popup.isVisible('#feature-leetcodeDislikes'), true);
     assert.equal(await popup.isVisible('#leetcode'), false);
-    await popup.close();
-    await page.close();
+    for (const p of [otherPopup, other, popup, page]) await p.close();
+  });
+
+  test('the settings page has a LeetCode tab, in step with the popup', async () => {
+    const page = await open('/problems/two-sum/');
+    await expectCount(page, '2,698');
+    const popup = await H.openPopup(browser, page);
+    const [settings] = await Promise.all([browser.context.waitForEvent('page'), popup.click('#openOptions')]);
+    await settings.waitForURL(H.OPTIONS_URL);
+    await settings.click('#tabs >> text=LeetCode');
+    await H.waitFor(async () => !(await settings.isVisible('#rulesTable')));
+    await settings.click('#feature-leetcodeDislikes');
+    await expectCount(page, '');
+    await H.waitFor(() => settings.textContent('#status'), { expected: 'Saved ✓' });
+
+    const again = await H.openPopup(browser, page);
+    assert.equal(await again.isChecked('#feature-leetcodeDislikes'), false);
+    await again.click('#feature-leetcodeDislikes');
+    await expectCount(page, '2,698');
+    await H.waitFor(() => settings.isChecked('#feature-leetcodeDislikes'));
+
+    await settings.reload();
+    await H.waitFor(() => settings.isVisible('#feature-leetcodeDislikes'), { message: 'the address keeps the tab' });
+    await settings.click('#tabs >> text=Word Replacer');
+    await H.waitFor(() => settings.isVisible('#rulesTable'));
+    assert.equal(await settings.isVisible('#feature-leetcodeDislikes'), false);
+    for (const p of [again, settings, page]) await p.close();
   });
 });

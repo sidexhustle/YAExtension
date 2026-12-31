@@ -2,8 +2,8 @@
  * popup.js — Logic of the toolbar popup.
  *
  * Purpose: show/toggle the global switch and "active on this site", show how many replacements
- * the current tab has (from the background worker's badge data), open the options page and
- * show one switch per extra tool.
+ * the current tab has (from the background worker's badge data), show the tools that work on the
+ * current website, and open the settings page.
  * For automated tests the target tab can be given as popup.html?tabId=<id>.
  */
 (() => {
@@ -78,22 +78,13 @@
     el.textContent = `${total} replacement${total === 1 ? '' : 's'} on this page`;
   }
 
-  /** Creates one switch per extra tool. */
-  async function renderFeatures() {
+  /** Shows the tools that work on this tab's website, with their switches. All others stay hidden. */
+  async function renderTools() {
     const state = await Features.load();
-    for (const { id, label } of Features.LIST) {
-      const row = document.createElement('label');
-      row.className = 'row';
-      const text = document.createElement('span');
-      text.textContent = label;
-      const input = document.createElement('input');
-      input.type = 'checkbox';
-      input.className = 'switch';
-      input.id = `feature-${id}`;
-      input.checked = state[id];
-      input.addEventListener('change', () => Features.setEnabled(id, input.checked));
-      row.append(text, input);
-      $('features').append(row);
+    for (const tool of Features.toolsFor(tab?.url)) {
+      const title = document.createElement('h2');
+      title.textContent = tool.name;
+      $('tools').append(title, ...tool.switches.map((item) => Features.createSwitch(item, state[item.id])));
     }
   }
 
@@ -136,7 +127,7 @@
       }
     });
 
-    await renderFeatures();
+    await renderTools();
     await refresh();
     // Two frames later: the switches' initial state is painted without animating from "off".
     requestAnimationFrame(() => requestAnimationFrame(() => document.body.classList.add('ready')));

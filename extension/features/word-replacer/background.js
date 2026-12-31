@@ -132,7 +132,7 @@
 
   /** Opens the options page, optionally with a hash such as "add=word". */
   async function openOptions(hash) {
-    const url = chrome.runtime.getURL('features/word-replacer/options/options.html') + (hash ? `#${hash}` : '');
+    const url = chrome.runtime.getURL('options/options.html') + (hash ? `#${hash}` : '');
     await chrome.tabs.create({ url });
   }
 

@@ -1,4 +1,4 @@
-/* options.css — Styles for the options page (light/dark aware). */
+/* options.css — Styles for the settings page (light/dark aware). */
 :root {
   color-scheme: light dark;
   --fg: #1f2328;
@@ -48,11 +48,35 @@ body {
   margin: 0;
   font-size: 22px;
 }
-.global {
+.tabs {
   display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-bottom: 16px;
+  border-bottom: 1px solid var(--line);
+}
+.tabs a {
+  margin-bottom: -1px;
+  padding: 8px 14px;
+  border-bottom: 2px solid transparent;
+  color: var(--muted);
+  font-weight: 600;
+  text-decoration: none;
+}
+.tabs a:hover {
+  color: var(--fg);
+}
+.tabs a[aria-current] {
+  border-bottom-color: var(--accent);
+  color: var(--accent);
+}
+.row {
+  display: flex;
+  justify-content: space-between;
   align-items: center;
-  gap: 8px;
-  margin-left: 12px;
+  gap: 10px;
+  padding: 6px 0;
+  cursor: pointer;
 }
 .status {
   margin-left: auto;
