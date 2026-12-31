@@ -1,5 +1,5 @@
 /**
- * rulesfile.test.js — E2E tests for a hand-edited extension/rules.json (as described in MANUAL.md).
+ * rulesfile.test.js — E2E tests for a hand-edited extension/rules.json.
  *
  * Purpose: the simple {"word": "replacement"} format must work for a fresh install, and a broken
  * file (typo) must produce a clear message on the options page instead of failing silently.
@@ -14,7 +14,7 @@ const os = require('node:os');
 const path = require('node:path');
 const H = require('./harness.js');
 
-const OPTIONS_URL = `chrome-extension://${H.EXTENSION_ID}/options/options.html`;
+const { OPTIONS_URL } = H;
 
 /** Copies extension/ to a temp folder with the given rules.json text. */
 function extensionWithRules(text) {

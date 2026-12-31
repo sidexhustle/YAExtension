@@ -1,9 +1,9 @@
 {
   "manifest_version": 3,
-  "name": "Word Replacer (personal)",
-  "short_name": "Word Replacer",
-  "version": "1.0.0",
-  "description": "Shows your own replacement words on every web page (case-insensitive). Personal use.",
+  "name": "YAExtension",
+  "short_name": "YAExtension",
+  "version": "1.3.0",
+  "description": "Shows your own replacement words on every web page, and adds small tools to single websites (LeetCode). Personal use.",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAktqx+/Du8Qfv6245d/H7S8Y23Y1V6CTKfl50oKWrgWauo10tliOfLvIYDAygFAJ7/LXJZU70MWbzeblPnfyHwyyRTdsJnGy47bmn8I6pMx418APX/p9o9wthAu4h3T1xXw6DGNAAtQL735flukLYrFde7mCEmc/+gEiWT0boH2hOXpZRlDUMAulw9kRPt10T5KHuj7kd2GOH9b/sV8uHMUd8DZnnc64oj81Mvbs5y07E6mNXYM95MIxnTIpjTeCj2FhNqJCD1LRYCLwGCgiOiHFDzTUobr4XotneRC+yax3/yWa3IlqkPsVj+WukpJNPHBjLpkFwps6azTk+9ag0bQIDAQAB",
   "minimum_chrome_version": "111",
   "permissions": [
@@ -14,8 +14,11 @@
   "host_permissions": [
     "<all_urls>"
   ],
+  "content_security_policy": {
+    "extension_pages": "default-src 'self'"
+  },
   "background": {
-    "service_worker": "src/background.js"
+    "service_worker": "core/background.js"
   },
   "content_scripts": [
     {
@@ -27,7 +30,7 @@
       "match_about_blank": true,
       "match_origin_as_fallback": true,
       "js": [
-        "src/shadow-hook.js"
+        "features/word-replacer/shadow-hook.js"
       ],
       "world": "MAIN"
     },
@@ -40,14 +43,26 @@
       "match_about_blank": true,
       "match_origin_as_fallback": true,
       "js": [
-        "src/shared/engine.js",
-        "src/shared/settings.js",
-        "src/content.js"
+        "features/word-replacer/engine.js",
+        "features/word-replacer/settings.js",
+        "features/word-replacer/content.js"
+      ]
+    },
+    {
+      "matches": [
+        "https://leetcode.com/*"
+      ],
+      "run_at": "document_idle",
+      "js": [
+        "core/features.js",
+        "core/site-request.js",
+        "features/leetcode/api.js",
+        "features/leetcode/content.js"
       ]
     }
   ],
   "action": {
-    "default_title": "Word Replacer",
+    "default_title": "YAExtension",
     "default_popup": "popup/popup.html",
     "default_icon": {
       "16": "icons/icon16.png",

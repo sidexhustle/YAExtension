@@ -2,13 +2,15 @@
  * popup.js — Logic of the toolbar popup.
  *
  * Purpose: show/toggle the global switch and "active on this site", show how many replacements
- * the current tab has (from the background worker's badge data) and open the options page.
+ * the current tab has (from the background worker's badge data), show the tools that work on the
+ * current website, and open the settings page.
  * For automated tests the target tab can be given as popup.html?tabId=<id>.
  */
 (() => {
   'use strict';
 
   const Settings = globalThis.WRSettings;
+  const Features = globalThis.WRFeatures;
   const $ = (id) => document.getElementById(id);
 
   let tab = null;
@@ -20,16 +22,6 @@
     if (forced) return chrome.tabs.get(forced);
     const [active] = await chrome.tabs.query({ active: true, currentWindow: true });
     return active || null;
-  }
-
-  /** Hostname for http(s) pages, '' for pages extensions cannot change or disable per site. */
-  function hostnameOf(url) {
-    try {
-      const u = new URL(url);
-      return u.protocol === 'http:' || u.protocol === 'https:' ? u.hostname : '';
-    } catch (_) {
-      return '';
-    }
   }
 
   /** Renders switches and texts from the current settings. */
@@ -86,6 +78,16 @@
     el.textContent = `${total} replacement${total === 1 ? '' : 's'} on this page`;
   }
 
+  /** Shows the tools that work on this tab's website, with their switches. All others stay hidden. */
+  async function renderTools() {
+    const state = await Features.load();
+    for (const tool of Features.toolsFor(tab?.url)) {
+      const title = document.createElement('h2');
+      title.textContent = tool.name;
+      $('tools').append(title, ...tool.switches.map((item) => Features.createSwitch(item, state[item.id])));
+    }
+  }
+
   /** Refreshes everything from storage. */
   async function refresh() {
     const settings = await Settings.loadSettings();
@@ -96,7 +98,8 @@
   /** Wires up the controls. */
   async function init() {
     tab = await resolveTab();
-    hostname = tab ? hostnameOf(tab.url) : '';
+    hostname = tab ? Settings.siteHostname(tab.url) : '';
+    globalThis.WRLeetCodePopup.init(tab);
 
     $('enabled').addEventListener('change', (e) => {
       const on = e.target.checked;
@@ -124,6 +127,7 @@
       }
     });
 
+    await renderTools();
     await refresh();
     // Two frames later: the switches' initial state is painted without animating from "off".
     requestAnimationFrame(() => requestAnimationFrame(() => document.body.classList.add('ready')));

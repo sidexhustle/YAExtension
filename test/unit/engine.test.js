@@ -1,5 +1,5 @@
 /**
- * engine.test.js — Unit tests for extension/src/shared/engine.js (node:test, no dependencies).
+ * engine.test.js — Unit tests for extension/features/word-replacer/engine.js (node:test, no dependencies).
  *
  * Purpose: lock down the matching semantics (modes with "anywhere" as default, case, Unicode /
  * Vietnamese, invisible characters, phrases, longest-first, single pass, special characters,
@@ -9,7 +9,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const E = require('../../extension/src/shared/engine.js');
+const E = require('../../extension/features/word-replacer/engine.js');
 
 /** Compiles rules and returns a function text -> replaced text. */
 function replacer(rules) {

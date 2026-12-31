@@ -1,0 +1,12 @@
+<!doctype html>
+<!-- leetcode.html — A LeetCode problem page reduced to what the tools use: the real like/dislike button markup. -->
+<title>LeetCode</title>
+<div id="app"></div>
+<script>
+  window.showButtons = () => {
+    document.getElementById('app').innerHTML =
+      '<div><button data-e2e-locator="like-button"><div><svg class="fa-thumbs-up"></svg></div><div>71.8K</div></button>' +
+      '<button id="down"><div><svg class="fa-thumbs-down"></svg></div></button></div>';
+  };
+  if (location.pathname.startsWith('/problems/')) showButtons();
+</script>

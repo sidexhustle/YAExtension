@@ -7,6 +7,7 @@
  *  - startServer(): static fixture server; also serves /react-ssr.html (server-rendered React)
  *    and accepts POST /report (used by the real-Vivaldi smoke test).
  *  - launch(): Chromium (Playwright) with the unpacked extension loaded, plus its service worker.
+ *    It cannot reach the internet (OFFLINE_ARGS): other websites must be stubbed with context.route().
  *  - Small polling/assertion helpers, settings helpers and a CDP text dump that pierces closed
  *    shadow roots.
  */
@@ -22,6 +23,11 @@ const EXT_DIR = path.join(ROOT, 'extension');
 const FIXTURES = path.join(__dirname, 'fixtures');
 const BUILD = path.join(__dirname, '.build');
 const EXTENSION_ID = 'cjaaplbkmdlkoaaonecnomdahnifbdpj';
+const OPTIONS_URL = `chrome-extension://${EXTENSION_ID}/options/options.html`;
+/** Only local test servers can be reached: tests must never contact real websites. */
+const OFFLINE_ARGS = [
+  '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE *.localhost, EXCLUDE 127.0.0.1',
+];
 const CONTENT_TYPES = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
@@ -155,15 +161,16 @@ async function waitFor(fn, { timeout = 5000, interval = 50, expected, message } 
 
 /**
  * Launches Chromium with the unpacked extension; resolves once settings were seeded.
- * @param {{extDir?: string}} [opts] load a different copy of the extension folder
+ * @param {{extDir?: string, profileDir?: string}} [opts] load a different copy of the extension
+ *   folder; use a profile that is kept after closing
  */
-async function launch({ extDir = EXT_DIR } = {}) {
+async function launch({ extDir = EXT_DIR, profileDir } = {}) {
   const { chromium } = require('playwright');
-  const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'wr-e2e-'));
+  const userDataDir = profileDir || fs.mkdtempSync(path.join(os.tmpdir(), 'wr-e2e-'));
   const context = await chromium.launchPersistentContext(userDataDir, {
     channel: 'chromium',
     headless: true,
-    args: [`--disable-extensions-except=${extDir}`, `--load-extension=${extDir}`],
+    args: [`--disable-extensions-except=${extDir}`, `--load-extension=${extDir}`, ...OFFLINE_ARGS],
   });
   const sw = await getServiceWorker(context);
   await waitFor(() => sw.evaluate(() => self.WRSettings.hasStoredSettings()), { message: 'settings were not seeded' });
@@ -172,7 +179,7 @@ async function launch({ extDir = EXT_DIR } = {}) {
     sw,
     close: async () => {
       await context.close();
-      fs.rmSync(userDataDir, { recursive: true, force: true });
+      if (!profileDir) fs.rmSync(userDataDir, { recursive: true, force: true });
     },
   };
 }
@@ -190,12 +197,14 @@ function getSettings(sw) {
 
 /** Merges `patch` into the stored settings (through the service worker). */
 function setSettings(sw, patch) {
-  return sw.evaluate(async (p) => {
-    const s = await self.WRSettings.loadSettings();
-    Object.assign(s, p);
-    if (p.surfaces) s.surfaces = { ...s.surfaces, ...p.surfaces };
-    return self.WRSettings.saveSettings(s);
-  }, patch);
+  return sw.evaluate(
+    (p) =>
+      self.WRSettings.updateSettings((s) => {
+        Object.assign(s, p);
+        if (p.surfaces) s.surfaces = { ...s.surfaces, ...p.surfaces };
+      }),
+    patch
+  );
 }
 
 /** Tab id of the first tab whose URL starts with `prefix`. */
@@ -205,6 +214,20 @@ function tabIdFor(sw, prefix) {
     const t = tabs.find((x) => (x.url || '').startsWith(p));
     return t ? t.id : null;
   }, prefix);
+}
+
+/** Opens the toolbar popup for a page's tab and waits until it is ready. */
+async function openPopup(browser, page) {
+  const tabId = await tabIdFor(browser.sw, page.url());
+  const popup = await browser.context.newPage();
+  await popup.goto(`chrome-extension://${EXTENSION_ID}/popup/popup.html?tabId=${tabId}`);
+  await popup.waitForSelector('body.ready');
+  return popup;
+}
+
+/** Content of a fixture file, for stubbing a real website with context.route(). */
+function fixture(name) {
+  return fs.readFileSync(path.join(FIXTURES, name), 'utf8');
 }
 
 /** All visible-text node values of a page (no script/style/template source), piercing open AND
@@ -233,6 +256,8 @@ module.exports = {
   ROOT,
   EXT_DIR,
   EXTENSION_ID,
+  OPTIONS_URL,
+  OFFLINE_ARGS,
   buildBundles,
   startServer,
   waitFor,
@@ -241,5 +266,7 @@ module.exports = {
   getSettings,
   setSettings,
   tabIdFor,
+  openPopup,
+  fixture,
   allText,
 };

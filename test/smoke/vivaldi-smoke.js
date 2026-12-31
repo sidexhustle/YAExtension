@@ -111,6 +111,7 @@ async function main() {
   const args = [
     `--user-data-dir=${toWin(profileDir)}`,
     `--load-extension=${toWin(extDir)}`,
+    ...H.OFFLINE_ARGS,
     '--no-first-run',
     '--no-default-browser-check',
     ...(process.env.WR_SMOKE_HEADED ? [] : ['--headless=new']),
@@ -133,7 +134,7 @@ async function main() {
       for (const [k, v] of failures) console.log(`✖ ${k}: expected ${JSON.stringify(v)}, got ${JSON.stringify(report[k])}`);
     }
   } catch (e) {
-    console.log(`✖ ${e.message} — Vivaldi may ignore --load-extension; check manually (see README).`);
+    console.log(`✖ ${e.message} — Vivaldi may ignore --load-extension; check by hand (AGENTS.md, section 6).`);
   } finally {
     for (const pid of smokePids(marker)) {
       try {

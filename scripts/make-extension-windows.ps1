@@ -1,7 +1,7 @@
 <#
-make-extension-windows.ps1 - Builds the Word Replacer extension for Vivaldi on Windows.
+make-extension-windows.ps1 - Builds YAExtension for Vivaldi on Windows.
 Started by make-extension-windows.cmd (double-click). It:
-  1. zips the extension folder into word-replacer-extension.zip (files at the root, "/" separators)
+  1. zips the extension folder into YAExtension.zip (files at the root, "/" separators)
   2. extracts that ZIP into the folder you load in Vivaldi ("Load unpacked")
   3. prints both locations and copies the folder path to the clipboard
 Default output: C:\Users\<you>\VivaldiExtensions\ (or the folder given as the first argument).
@@ -50,7 +50,8 @@ if (-not (Test-Path -LiteralPath (Join-Path $Src 'manifest.json'))) {
 
 New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
 $OutDir = (Resolve-Path -LiteralPath $OutDir).ProviderPath
-$Zip = Join-Path $OutDir 'word-replacer-extension.zip'
+$Zip = Join-Path $OutDir 'YAExtension.zip'
+# This folder keeps its first name: Vivaldi loads the extension from it, so a new one would never be used.
 $Target = Join-Path $OutDir 'word-replacer'
 
 # Safety: never overlap the source, never delete a folder this script did not create.
@@ -75,6 +76,9 @@ try {
   Set-Content -LiteralPath (Join-Path $Target $Marker) -Value @(
     'Made by make-extension-windows.cmd. Running it again replaces this folder.',
     'Edit the files in the project, not here.')
+  # The ZIP of versions before 1.3.0, which would now stay outdated.
+  $oldZip = Join-Path $OutDir 'word-replacer-extension.zip'
+  if (Test-Path -LiteralPath $oldZip) { Remove-Item -LiteralPath $oldZip -Force }
 } catch {
   Stop-WithError $_.Exception.Message
 }
@@ -91,5 +95,5 @@ if (-not $NoClipboard) {
 }
 Write-Host ''
 Write-Host 'Next: open vivaldi://extensions -> turn on Developer mode -> Load unpacked -> select the extension folder.'
-Write-Host 'Already installed? Click the reload button on Word Replacer instead.'
+Write-Host 'Already installed? Click the reload button on YAExtension instead.'
 exit 0

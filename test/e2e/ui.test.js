@@ -3,8 +3,9 @@
  *
  * Purpose: verify the toolbar badge count/"off" state, the right-click "Replace “…” with…" flow
  * (and its options-page fallback), the options page (edit/autosave, import/export, external
- * changes, bundled rules.json banner), the popup switches, and that reloading the extension
- * hands over cleanly to the new content scripts (no double replacement).
+ * changes, nothing lost while saving, undo, backups, bundled rules.json banner), the popup switches,
+ * and that reloading the extension hands over cleanly to the new content scripts (no double
+ * replacement).
  */
 'use strict';
 
@@ -18,7 +19,7 @@ const RULES = [
   { from: 'banana', to: 'B2' },
   { from: 'cat', to: 'cats' },
 ];
-const OPTIONS_URL = `chrome-extension://${H.EXTENSION_ID}/options/options.html`;
+const { OPTIONS_URL } = H;
 const POPUP_URL = `chrome-extension://${H.EXTENSION_ID}/popup/popup.html`;
 
 describe('background, popup and options page', () => {
@@ -54,6 +55,38 @@ describe('background, popup and options page', () => {
 
   /** Rules as [from, to] pairs. */
   const rulePairs = async () => (await H.getSettings(sw())).rules.map((r) => [r.from, r.to]);
+
+  /** Opens the options page and waits until it lists the stored rules. */
+  async function openOptions() {
+    const page = await browser.context.newPage();
+    await page.goto(OPTIONS_URL);
+    const stored = (await H.getSettings(sw())).rules.length;
+    await H.waitFor(() => page.locator('#rules tr').count(), { expected: stored });
+    return page;
+  }
+
+  /** A rules file for the import button. */
+  const rulesFile = (rules) => ({
+    name: 'rules.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify({ format: 'vivaldi-word-replacer', version: 1, rules })),
+  });
+
+  /** Takes the settings lock, so that every save has to wait. Returns a function that releases it. */
+  async function holdSettingsLock() {
+    await sw().evaluate(
+      () =>
+        new Promise((held) => {
+          navigator.locks.request('wr.settings', () => {
+            held();
+            return new Promise((release) => (self.releaseSettingsLock = release));
+          });
+        })
+    );
+    return () => sw().evaluate(() => self.releaseSettingsLock());
+  }
+
+  const pause = (ms) => new Promise((r) => setTimeout(r, ms));
 
   test('badge shows the live replacement count, and "off" when paused', async () => {
     const page = await openStatic();
@@ -92,7 +125,7 @@ describe('background, popup and options page', () => {
     });
     await sw().evaluate(async (id) => {
       const tab = await chrome.tabs.get(id);
-      await self.handleMenuClick({ menuItemId: 'wr-add-rule', selectionText: '  zebra \n' }, tab);
+      await self.WRBackground.handleMenuClick({ menuItemId: 'wr-add-rule', selectionText: '  zebra \n' }, tab);
     }, tabId);
     assert.match(dialogMessage, /Replace “zebra” with/);
     assert.deepEqual((await rulePairs()).find(([f]) => f === 'zebra'), ['zebra', 'ZZ']);
@@ -106,7 +139,7 @@ describe('background, popup and options page', () => {
     });
     await sw().evaluate(async (id) => {
       const tab = await chrome.tabs.get(id);
-      await self.handleMenuClick({ menuItemId: 'wr-add-rule', selectionText: 'Zebra' }, tab);
+      await self.WRBackground.handleMenuClick({ menuItemId: 'wr-add-rule', selectionText: 'Zebra' }, tab);
     }, tabId);
     assert.equal(defaultValue, 'ZZ');
     assert.deepEqual((await rulePairs()).find(([f]) => f === 'zebra'), ['zebra', 'ZZ']);
@@ -115,7 +148,7 @@ describe('background, popup and options page', () => {
 
   test('context menu falls back to the options page where scripts cannot run', async () => {
     const pagePromise = browser.context.waitForEvent('page', { predicate: (p) => p.url().startsWith(OPTIONS_URL) });
-    await sw().evaluate(() => self.handleMenuClick({ menuItemId: 'wr-add-rule', selectionText: 'kiwi' }, { id: -1 }));
+    await sw().evaluate(() => self.WRBackground.handleMenuClick({ menuItemId: 'wr-add-rule', selectionText: 'kiwi' }, { id: -1 }));
     const options = await pagePromise;
     await H.waitFor(() => options.evaluate(() => document.activeElement?.classList.contains('r-to')));
     const focusedFrom = await options.evaluate(() => document.activeElement.closest('tr').querySelector('.r-from').value);
@@ -160,14 +193,9 @@ describe('background, popup and options page', () => {
   test('options page: import (merge / replace) and export round trip', async () => {
     const page = await browser.context.newPage();
     await page.goto(OPTIONS_URL);
-    const file = (rules) => ({
-      name: 'rules.json',
-      mimeType: 'application/json',
-      buffer: Buffer.from(JSON.stringify({ format: 'vivaldi-word-replacer', version: 1, rules })),
-    });
 
     await page.selectOption('#importMode', 'merge');
-    await page.setInputFiles('#importFile', file([{ from: 'papaya', to: 'PP' }, { from: 'apple', to: 'A1!' }]));
+    await page.setInputFiles('#importFile', rulesFile([{ from: 'papaya', to: 'PP' }, { from: 'apple', to: 'A1!' }]));
     await H.waitFor(async () => (await rulePairs()).some(([f]) => f === 'papaya'));
     const merged = await rulePairs();
     assert.deepEqual(merged.find(([f]) => f === 'apple'), ['apple', 'A1!']);
@@ -181,7 +209,7 @@ describe('background, popup and options page', () => {
     assert.deepEqual(exported.rules.map((r) => [r.from, r.to]), merged);
 
     await page.selectOption('#importMode', 'replace');
-    await page.setInputFiles('#importFile', file([{ from: 'guava', to: 'GV' }]));
+    await page.setInputFiles('#importFile', rulesFile([{ from: 'guava', to: 'GV' }]));
     await H.waitFor(async () => JSON.stringify(await rulePairs()) === JSON.stringify([['guava', 'GV']]));
     assert.match(await page.textContent('#importResult'), /Replaced with 1 rules/);
 
@@ -237,6 +265,115 @@ describe('background, popup and options page', () => {
     });
     await H.setSettings(sw(), { rules: RULES });
     await page.close();
+  });
+
+  test('options page: nothing typed or clicked while a save is waiting gets lost', async () => {
+    const page = await openOptions();
+    const to = page.locator('#rules tr').first().locator('.r-to');
+    const release = await holdSettingsLock();
+    await to.fill('FIRST');
+    await pause(600); // the autosave has started and waits
+    await to.fill('SECOND');
+    await page.click('[data-surface="altText"]');
+    // Elsewhere, "banana" is changed, "cat" deleted and "elder" added while this page's saves still
+    // wait. That also redraws the switches here.
+    await sw().evaluate(async () => {
+      const { 'wr.settings': s } = await chrome.storage.local.get('wr.settings');
+      const rules = s.rules.filter((r) => r.from !== 'cat').map((r) => (r.from === 'banana' ? { ...r, to: 'B9' } : r));
+      rules.push({ id: 'new', from: 'elder', to: 'EL', match: 'anywhere', enabled: true });
+      await chrome.storage.local.set({ 'wr.settings': { ...s, rules } });
+    });
+    await pause(600);
+    await release();
+    await H.waitFor(async () => (await rulePairs())[0][1], { expected: 'SECOND' });
+    assert.deepEqual(await rulePairs(), [['apple', 'SECOND'], ['banana', 'B9'], ['elder', 'EL']]);
+    assert.equal((await H.getSettings(sw())).surfaces.altText, false);
+    const shown = () => page.locator('#rules .r-to').evaluateAll((els) => els.map((e) => e.value).join());
+    await H.waitFor(shown, { expected: 'SECOND,B9,EL' });
+    await H.setSettings(sw(), { rules: RULES, surfaces: { altText: true } });
+    await page.close();
+  });
+
+  test('options page: closing the tab while a save is running does not lose the edit', async () => {
+    const page = await openOptions();
+    const release = await holdSettingsLock();
+    await page.locator('#rules tr').first().locator('.r-to').fill('LATE');
+    await pause(600); // past the debounce: the save is running, not just scheduled
+    await page.close({ runBeforeUnload: true });
+    await H.waitFor(async () => (await rulePairs()).some(([f, t]) => f === 'apple' && t === 'LATE'));
+    await release();
+    await H.setSettings(sw(), { rules: RULES });
+  });
+
+  test('options page: a rule stays stored while its "Find" is empty, and a deleted one can be undone', async () => {
+    const page = await openOptions();
+    const from = page.locator('#rules tr').first().locator('.r-from');
+    await from.fill('');
+    await pause(700);
+    assert.deepEqual((await rulePairs())[0], ['apple', 'A1']);
+    assert.equal(await from.inputValue(), '', 'the row stays as typed');
+    assert.equal(await page.locator('#rules tr').count(), RULES.length);
+    await from.fill('apricot');
+    await H.waitFor(async () => (await rulePairs()).map(([f]) => f).join(), { expected: 'apricot,banana,cat' });
+
+    assert.equal(await page.isVisible('#undoDelete'), false);
+    await page.locator('#rules tr').first().locator('.r-delete').click();
+    await H.waitFor(async () => (await rulePairs()).map(([f]) => f).join(), { expected: 'banana,cat' });
+    await page.click('#undoDelete');
+    await H.waitFor(async () => (await rulePairs()).some(([f, t]) => f === 'apricot' && t === 'A1'));
+    assert.equal(await page.isVisible('#undoDelete'), false);
+    await H.setSettings(sw(), { rules: RULES });
+    await page.close();
+  });
+
+  test('options page: a replaced list comes back from the backup, and a file without rules changes nothing', async () => {
+    const before = JSON.stringify(await rulePairs());
+    const page = await openOptions();
+    await page.selectOption('#importMode', 'replace');
+    await page.setInputFiles('#importFile', rulesFile([{ from: '' }]));
+    await H.waitFor(async () => /no valid rules/.test(await page.textContent('#importResult')));
+    assert.equal(JSON.stringify(await rulePairs()), before);
+
+    await page.setInputFiles('#importFile', rulesFile([{ from: 'guava', to: 'GV' }]));
+    await H.waitFor(async () => JSON.stringify(await rulePairs()), { expected: '[["guava","GV"]]' });
+    await H.waitFor(() => page.evaluate(() => /before an import/.test(document.querySelector('#backupList option')?.textContent)));
+    await page.click('#restoreBackup');
+    await H.waitFor(async () => JSON.stringify(await rulePairs()), { expected: before });
+    await H.waitFor(() => page.locator('#rules tr').count(), { expected: RULES.length });
+    await page.close();
+  });
+
+  test('options page: restores the chosen backup, even when the list grows meanwhile', async () => {
+    const old = (from) => ({ reason: 'daily', version: '1.0.0', settings: { rules: [{ from, to: 'x' }] } });
+    const page = await openOptions();
+    await sw().evaluate(async (backups) => {
+      const keys = (await self.WRSettings.listBackups()).map((b) => b.id);
+      await chrome.storage.local.remove(keys);
+      await chrome.storage.local.set(backups);
+    }, { 'wr.backup.2026-01-01T00:00:00.000Z': old('first'), 'wr.backup.2026-01-02T00:00:00.000Z': old('second') });
+    await H.waitFor(() => page.locator('#backupList option').count(), { expected: 2 });
+    await page.selectOption('#backupList', 'wr.backup.2026-01-01T00:00:00.000Z');
+    await sw().evaluate(() => self.WRSettings.backUp('before an update'));
+    await H.waitFor(() => page.locator('#backupList option').count(), { expected: 3 });
+    await page.locator('#rules tr').first().locator('.r-to').fill('PENDING');
+    await page.click('#restoreBackup');
+    await H.waitFor(async () => JSON.stringify(await rulePairs()), { expected: '[["first","x"]]' });
+    const newest = (await sw().evaluate(() => self.WRSettings.listBackups()))[0];
+    assert.equal(newest.reason, 'before a restore');
+    assert.equal(newest.settings.rules[0].to, 'PENDING', 'the pending edit is in the backup');
+    await H.setSettings(sw(), { rules: RULES });
+    await page.close();
+  });
+
+  test('an update backs up the rules before anything else, and keeps them', async () => {
+    await H.setSettings(sw(), { rules: [...RULES, { from: 'plum', to: 'PL' }] });
+    const before = await rulePairs();
+    await sw().evaluate(() => self.setUp());
+    const [newest] = await sw().evaluate(() => self.WRSettings.listBackups());
+    assert.equal(newest.reason, 'before an update');
+    assert.deepEqual(newest.settings.rules.map((r) => [r.from, r.to]), before);
+    assert.deepEqual(await rulePairs(), before);
+    await H.setSettings(sw(), { rules: RULES });
   });
 
   test('options page: "See the difference" box shows each match mode', async () => {
@@ -295,7 +432,7 @@ describe('background, popup and options page', () => {
     const toggle = () =>
       sw().evaluate(async (id) => {
         const tab = await chrome.tabs.get(id);
-        await self.handleMenuClick({ menuItemId: 'wr-toggle-site' }, tab);
+        await self.WRBackground.handleMenuClick({ menuItemId: 'wr-toggle-site' }, tab);
       }, tabId);
 
     await toggle();

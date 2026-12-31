@@ -1,16 +1,18 @@
 <!doctype html>
-<!-- popup.html — Toolbar popup: global on/off, per-site on/off, live count, link to options. -->
+<!-- popup.html — Toolbar popup: Word Replacer, the tools that work on the current website, link to the settings. -->
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <title>Word Replacer</title>
+    <title>YAExtension</title>
     <link rel="stylesheet" href="popup.css" />
   </head>
   <body>
     <header>
       <img src="../icons/icon32.png" alt="" width="20" height="20" />
-      <h1>Word Replacer</h1>
+      <h1>YAExtension</h1>
     </header>
+
+    <h2>Word Replacer</h2>
 
     <label class="row">
       <span>Enabled everywhere</span>
@@ -26,10 +28,21 @@
     <p id="count" class="count"></p>
     <p id="rulesInfo" class="muted"></p>
 
-    <button id="openOptions" type="button">Manage rules…</button>
+    <!-- popup.js adds the tools of the current website; the section below is the LeetCode tool's own. -->
+    <div id="tools"></div>
+    <section id="leetcode" hidden>
+      <button id="copyMarkdown" type="button">Copy Markdown link</button>
+      <button id="copySubmission" type="button">Copy latest submission link</button>
+      <textarea id="copyText" rows="3" aria-label="Copied text, editable" spellcheck="false" hidden></textarea>
+      <p id="copyStatus" class="muted" role="status"></p>
+    </section>
 
-    <script src="../src/shared/engine.js"></script>
-    <script src="../src/shared/settings.js"></script>
+    <button id="openOptions" type="button">Settings</button>
+
+    <script src="../features/word-replacer/engine.js"></script>
+    <script src="../features/word-replacer/settings.js"></script>
+    <script src="../core/features.js"></script>
+    <script src="../features/leetcode/popup.js"></script>
     <script src="popup.js"></script>
   </body>
 </html>

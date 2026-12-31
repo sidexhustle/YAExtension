@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# make-extension-ubuntu.sh — Builds the Word Replacer extension for Vivaldi on Ubuntu (or WSL).
+# make-extension-ubuntu.sh — Builds YAExtension for Vivaldi on Ubuntu (or WSL).
 #
 # What it does:
-#   1. zips the extension/ folder into word-replacer-extension.zip
+#   1. zips the extension/ folder into YAExtension.zip
 #   2. extracts that ZIP into the folder you load in Vivaldi ("Load unpacked")
 #   3. prints both locations (in WSL it also copies the folder path to the Windows clipboard)
 #
@@ -23,8 +23,10 @@ fail() {
   exit 1
 }
 
-# True when running inside WSL (Windows Subsystem for Linux).
+# True when running inside WSL (Windows Subsystem for Linux). A container on WSL has the same kernel
+# but not its tools, so it does not count.
 is_wsl() {
+  command -v wslpath >/dev/null || return 1
   [ -n "${WSL_DISTRO_NAME:-}" ] || grep -qi microsoft /proc/version 2>/dev/null
 }
 
@@ -53,7 +55,8 @@ command -v python3 >/dev/null || fail "python3 is needed: sudo apt install pytho
 OUT="${1:-$(default_out)}"
 mkdir -p "$OUT"
 OUT="$(cd "$OUT" && pwd -P)"
-ZIP="$OUT/word-replacer-extension.zip"
+ZIP="$OUT/YAExtension.zip"
+# This folder keeps its first name: Vivaldi loads the extension from it, so a new one would never be used.
 TARGET="$OUT/word-replacer"
 
 # Safety: never overlap the source, never delete a folder this script did not create.
@@ -83,6 +86,7 @@ with zipfile.ZipFile(zip_path) as z:
     z.extractall(target)
 PY
 printf 'Made by make-extension-ubuntu.sh. Running it again replaces this folder.\nEdit the files in the project, not here.\n' >"$TARGET/$MARKER"
+rm -f "$OUT/word-replacer-extension.zip" # the ZIP of versions before 1.3.0, which would now stay outdated
 
 FOLDER="$(show_path "$TARGET")"
 echo
@@ -97,4 +101,4 @@ if is_wsl && [ -z "${WR_NO_CLIPBOARD:-}" ] && command -v clip.exe >/dev/null; th
 fi
 echo
 echo "Next: open vivaldi://extensions -> turn on Developer mode -> Load unpacked -> select the extension folder."
-echo "Already installed? Click the reload button on Word Replacer instead."
+echo "Already installed? Click the reload button on YAExtension instead."

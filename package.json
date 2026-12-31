@@ -1,8 +1,7 @@
 {
-  "name": "vivaldi-word-replacer",
-  "version": "1.0.0",
+  "name": "yaextension",
   "private": true,
-  "description": "Personal Vivaldi/Chromium MV3 extension that replaces configured words on every web page.",
+  "description": "Personal all-in-one Chromium MV3 extension for Vivaldi: word replacer plus small tools for single websites.",
   "license": "UNLICENSED",
   "scripts": {
     "test": "node --test \"test/unit/*.test.js\"",

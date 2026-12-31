@@ -40,6 +40,14 @@ h1 {
   font-size: 15px;
   margin: 0;
 }
+h2 {
+  font-size: 12px;
+  margin: 14px 0 6px;
+  color: var(--muted);
+}
+header + h2 {
+  margin-top: 0;
+}
 .row {
   display: flex;
   justify-content: space-between;
@@ -111,6 +119,29 @@ button {
 button:hover {
   border-color: var(--accent);
   color: var(--accent);
+}
+button + button {
+  margin-top: 6px;
+}
+#openOptions {
+  margin-top: 12px;
+}
+textarea {
+  display: block;
+  width: 100%;
+  margin-top: 8px;
+  padding: 7px 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--fg);
+  font: inherit;
+  overflow-wrap: anywhere;
+  resize: vertical;
+  field-sizing: content; /* grows with long problem titles */
+}
+#copyStatus {
+  margin-top: 6px;
 }
 /* Animate switches only after the first render, so they don't slide from off to on on open. */
 body.ready .switch {
