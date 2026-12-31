@@ -56,6 +56,7 @@
       </table>
       <p id="rulesEmpty" class="empty" hidden>No rules yet — click “+ Add rule”.</p>
       <p id="rulesSummary" class="hint"></p>
+      <button type="button" id="undoDelete" class="link" hidden></button>
 
       <details id="compare" class="compare" open>
         <summary>See the difference between the match modes</summary>
@@ -109,8 +110,8 @@
       <h2>Backup &amp; other computers</h2>
       <p class="hint">
         Each computer keeps its own list of words. To copy them: click <b>Export</b> here, then
-        <b>Import file…</b> on the other computer. Tip: put the exported file into the extension
-        folder as <code>rules.json</code>, and new installs will start with these words.
+        <b>Import file…</b> on the other computer. Keep the exported file in a folder of your own, not
+        in the extension folder: an update replaces everything in there.
       </p>
       <div class="inline">
         <button type="button" id="exportBtn">Export rules (.json)</button>
@@ -123,6 +124,16 @@
           <option value="merge">Merge with my rules</option>
           <option value="replace">Replace my rules</option>
         </select>
+      </div>
+      <h3>Automatic backups</h3>
+      <p class="hint">
+        A copy of your rules is kept once a day when they change, and before every update, import and
+        restore. <b>Removing the extension from the browser deletes your rules and these copies</b>:
+        click <b>Export</b> first and keep the file.
+      </p>
+      <div id="backupRow" class="inline" hidden>
+        <select id="backupList" aria-label="Automatic backups"></select>
+        <button type="button" id="restoreBackup">Restore</button>
       </div>
       <p id="importResult" class="hint" aria-live="polite"></p>
     </section>

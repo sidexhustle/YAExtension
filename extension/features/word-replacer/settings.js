@@ -2,8 +2,9 @@
  * settings.js — Settings schema, persistence and the portable rules-file format.
  *
  * Purpose: one place that knows how settings look, how they are sanitized, loaded from and
- * saved to chrome.storage.local, how sites are disabled, and how rules are exported/imported
- * (the same JSON format as the bundled extension/rules.json used to move rules between machines).
+ * saved to chrome.storage.local (with automatic backups), how sites are disabled, and how rules
+ * are exported/imported (the same JSON format as the bundled extension/rules.json, used to move
+ * rules between machines).
  * Loaded as a classic script (globalThis.WRSettings) by the content script, popup, options page
  * and background worker, and via require() by the Node unit tests.
  */
@@ -17,6 +18,10 @@
 
   const STORAGE_KEY = 'wr.settings';
   const BUNDLED_HASH_KEY = 'wr.bundledRulesHash';
+  const BACKUP_PREFIX = 'wr.backup.'; // + ISO time
+  const MAX_BACKUPS = 50;
+  const MAX_BACKUP_CHARS = 4_000_000; // chrome.storage.local holds 10 MB in total
+  const DAY_MS = 24 * 60 * 60 * 1000;
   const SCHEMA_VERSION = 1;
   const PORTABLE_FORMAT = 'vivaldi-word-replacer';
   const PORTABLE_VERSION = 1;
@@ -172,25 +177,109 @@
   }
 
   /**
-   * Sanitizes and saves settings to chrome.storage.local.
-   * @param {object} settings
-   * @returns {Promise<ReturnType<typeof defaultSettings>>} the saved (sanitized) settings
+   * The backups in a full storage read, newest first. Each has its own key, so a damaged one cannot
+   * affect the others, and adding one is a small change (every open page is told about changes).
+   * @param {Record<string, any>} data
+   * @returns {{id: string, savedAt: number, reason: string, version: string, settings: object}[]}
    */
-  async function saveSettings(settings) {
-    const clean = sanitizeSettings(settings);
-    await chrome.storage.local.set({ [STORAGE_KEY]: clean });
-    return clean;
+  function backupsIn(data) {
+    return Object.keys(data)
+      .filter((key) => key.startsWith(BACKUP_PREFIX) && data[key] && data[key].settings)
+      .sort()
+      .reverse()
+      .map((id) => ({ id, savedAt: Date.parse(id.slice(BACKUP_PREFIX.length)), ...data[id] }));
   }
 
   /**
-   * Read-modify-write helper: loads settings, lets `mutator` change them, saves the result.
-   * @param {(s: object) => (object|void|Promise<object|void>)} mutator mutate in place or return a new object
-   * @returns {Promise<ReturnType<typeof defaultSettings>>}
+   * Why `stored` needs a new backup now, or '' when it does not: a given reason, a new version of the
+   * extension that has not made one yet (the browser does not always announce an update), or the
+   * newest one is a day old. Never the same content twice in a row. Backups dated more than a day
+   * ahead do not count (the clock was wrong then).
    */
-  async function updateSettings(mutator) {
-    const current = await loadSettings();
-    const result = await mutator(current);
-    return saveSettings(result && typeof result === 'object' ? result : current);
+  function backupReason(stored, backups, reason) {
+    const newest = backups.find((b) => b.savedAt < Date.now() + DAY_MS);
+    if (!stored || (newest && JSON.stringify(newest.settings) === JSON.stringify(stored))) return '';
+    if (reason) return reason;
+    if (newest && newest.version !== chrome.runtime.getManifest().version) return 'before an update';
+    return !newest || Date.now() - newest.savedAt >= DAY_MS ? 'daily' : '';
+  }
+
+  /** Ids of the oldest backups beyond the limits. The newest one always stays. */
+  function surplusBackups(backups) {
+    let size = 0;
+    return backups
+      .filter((b, i) => {
+        size += JSON.stringify(b.settings).length;
+        return i > 0 && (i >= MAX_BACKUPS || size > MAX_BACKUP_CHARS);
+      })
+      .map((b) => b.id);
+  }
+
+  /**
+   * The one place that writes settings. Holds a lock shared by the popup, the options page and the
+   * background worker, so two changes can never overwrite each other. The new settings and the
+   * backup of the previous ones (when due) are written in a single step.
+   * @param {string|undefined} reason see backupReason
+   * @param {(stored: any, backups: object[]) => any} change returns the new settings, or undefined to keep them
+   */
+  function changeStored(reason, change) {
+    return navigator.locks.request(STORAGE_KEY, async () => {
+      const data = await chrome.storage.local.get(null);
+      const stored = data[STORAGE_KEY];
+      const backups = backupsIn(data);
+      const next = await change(stored, backups);
+      const items = next ? { [STORAGE_KEY]: next } : {};
+      const why = backupReason(stored, backups, reason);
+      if (why) {
+        let time = Date.now();
+        while (BACKUP_PREFIX + new Date(time).toISOString() in data) time++; // never overwrite one
+        const id = BACKUP_PREFIX + new Date(time).toISOString();
+        items[id] = { reason: why, version: chrome.runtime.getManifest().version, settings: stored };
+        backups.unshift({ id, ...items[id] });
+      }
+      if (Object.keys(items).length > 0) await chrome.storage.local.set(items);
+      const surplus = surplusBackups(backups);
+      if (surplus.length > 0) await chrome.storage.local.remove(surplus);
+      return next;
+    });
+  }
+
+  /**
+   * Changes the settings: loads them, lets `mutator` change them, saves the result. Every change must
+   * go through here. `mutator` must not call updateSettings itself: it would wait for its own lock.
+   * @param {(s: object) => (object|void|Promise<object|void>)} mutator mutate in place or return a new object
+   * @param {string} [reason] always back up first, with this label (e.g. "before an import"); use it
+   *   before replacing a lot at once
+   * @returns {Promise<ReturnType<typeof defaultSettings>>} the saved (sanitized) settings
+   */
+  function updateSettings(mutator, reason) {
+    return changeStored(reason, async (stored) => {
+      const current = sanitizeSettings(stored);
+      const result = await mutator(current);
+      return sanitizeSettings(result && typeof result === 'object' ? result : current);
+    });
+  }
+
+  /** Lists the automatic backups, newest first. */
+  async function listBackups() {
+    return backupsIn(await chrome.storage.local.get(null));
+  }
+
+  /** Backs up the settings exactly as they are stored now, if due (see backupReason). */
+  function backUp(reason) {
+    return changeStored(reason, () => undefined);
+  }
+
+  /**
+   * Brings back a backup. The current settings are backed up first, so this can be undone too.
+   * @param {string} id from listBackups()
+   */
+  function restoreBackup(id) {
+    return changeStored('before a restore', (stored, backups) => {
+      const backup = backups.find((b) => b.id === id);
+      if (!backup) throw new Error('this backup no longer exists');
+      return sanitizeSettings(backup.settings);
+    });
   }
 
   /**
@@ -262,6 +351,7 @@
       rawRules = data;
     } else if (data && typeof data === 'object' && Array.isArray(data.rules)) {
       if (data.format && data.format !== PORTABLE_FORMAT) throw new Error(`Unknown format "${data.format}"`);
+      if (data.version > PORTABLE_VERSION) throw new Error('This file is from a newer version of the extension. Update it here first');
       rawRules = data.rules;
       if (data.settings && typeof data.settings === 'object') settings = portableSettings(data.settings);
     } else if (data && typeof data === 'object' && Object.values(data).every((v) => typeof v === 'string')) {
@@ -297,6 +387,7 @@
   return Object.freeze({
     STORAGE_KEY,
     BUNDLED_HASH_KEY,
+    BACKUP_PREFIX,
     SCHEMA_VERSION,
     PORTABLE_FORMAT,
     SURFACE_KEYS,
@@ -311,8 +402,10 @@
     sanitizeSettings,
     hasStoredSettings,
     loadSettings,
-    saveSettings,
     updateSettings,
+    listBackups,
+    backUp,
+    restoreBackup,
     upsertRule,
     mergeRules,
     portableSettings,

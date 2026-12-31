@@ -48,7 +48,7 @@
     } catch (e) {
       console.warn('[Word Replacer] could not read bundled rules.json', e);
     }
-    await Settings.saveSettings(settings);
+    await Settings.updateSettings(() => settings);
   }
 
   /** Creates the context-menu entries (selected text → add rule; page → per-site switch). */
@@ -229,10 +229,12 @@
     }
   }
 
-  /** Called by core/background.js on install/update, after all context menus were cleared. */
+  /** Called by core/background.js after an install, update or reload, once all context menus were cleared. */
   async function setup() {
-    await seedSettingsIfMissing();
     createMenus();
+    // First of all, so an update can never lose rules for good.
+    await Settings.backUp('before an update').catch((e) => console.error('[Word Replacer] backup failed', e));
+    await seedSettingsIfMissing();
   }
 
   self.WRBackground = Object.freeze({ setup, handleMenuClick });
