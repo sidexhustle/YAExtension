@@ -1,7 +1,7 @@
 # Word Replacer — Install & Use
 
 Word Replacer shows your own words on every website in Vivaldi. For example, it can show
-"colour" wherever a page says "color". Only what you see changes, and nothing is sent anywhere.
+"colour" wherever a page says "color". Only what you see changes, and your words are never sent anywhere.
 
 ## Install
 
@@ -35,6 +35,19 @@ A **⇄** button appears next to the address bar. Keep Developer mode on, and do
 - **Turn off on one website:** click **⇄** and switch off **Active on …**. You can also right-click
   the page → **Word Replacer: turn off/on for this site**.
 - **Turn off everywhere:** click **⇄** and switch off **Enabled everywhere**.
+
+## Other tools
+
+- **LeetCode: show dislikes** adds the number of dislikes to problems on leetcode.com. To turn it off,
+  click **⇄** and use its switch under **Other tools**.
+- **LeetCode links:** open a problem on leetcode.com and click **⇄**.
+  - **Copy Markdown link** copies, for example, `[Two Sum](https://leetcode.com/problems/two-sum/)`.
+  - **Copy latest submission link** copies the link of your newest submission for that problem,
+    whatever its result. You must be signed in to LeetCode.
+  - The copied text appears in a box. Change it if you like: every change is copied by itself.
+    Click the button again to get the original text back.
+
+These tools only work on leetcode.com. On other websites they do nothing and send nothing.
 
 ## After you change something
 

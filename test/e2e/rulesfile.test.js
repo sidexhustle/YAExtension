@@ -14,7 +14,7 @@ const os = require('node:os');
 const path = require('node:path');
 const H = require('./harness.js');
 
-const OPTIONS_URL = `chrome-extension://${H.EXTENSION_ID}/options/options.html`;
+const OPTIONS_URL = `chrome-extension://${H.EXTENSION_ID}/features/word-replacer/options/options.html`;
 
 /** Copies extension/ to a temp folder with the given rules.json text. */
 function extensionWithRules(text) {

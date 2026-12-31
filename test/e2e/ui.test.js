@@ -18,7 +18,7 @@ const RULES = [
   { from: 'banana', to: 'B2' },
   { from: 'cat', to: 'cats' },
 ];
-const OPTIONS_URL = `chrome-extension://${H.EXTENSION_ID}/options/options.html`;
+const OPTIONS_URL = `chrome-extension://${H.EXTENSION_ID}/features/word-replacer/options/options.html`;
 const POPUP_URL = `chrome-extension://${H.EXTENSION_ID}/popup/popup.html`;
 
 describe('background, popup and options page', () => {
@@ -92,7 +92,7 @@ describe('background, popup and options page', () => {
     });
     await sw().evaluate(async (id) => {
       const tab = await chrome.tabs.get(id);
-      await self.handleMenuClick({ menuItemId: 'wr-add-rule', selectionText: '  zebra \n' }, tab);
+      await self.WRBackground.handleMenuClick({ menuItemId: 'wr-add-rule', selectionText: '  zebra \n' }, tab);
     }, tabId);
     assert.match(dialogMessage, /Replace “zebra” with/);
     assert.deepEqual((await rulePairs()).find(([f]) => f === 'zebra'), ['zebra', 'ZZ']);
@@ -106,7 +106,7 @@ describe('background, popup and options page', () => {
     });
     await sw().evaluate(async (id) => {
       const tab = await chrome.tabs.get(id);
-      await self.handleMenuClick({ menuItemId: 'wr-add-rule', selectionText: 'Zebra' }, tab);
+      await self.WRBackground.handleMenuClick({ menuItemId: 'wr-add-rule', selectionText: 'Zebra' }, tab);
     }, tabId);
     assert.equal(defaultValue, 'ZZ');
     assert.deepEqual((await rulePairs()).find(([f]) => f === 'zebra'), ['zebra', 'ZZ']);
@@ -115,7 +115,7 @@ describe('background, popup and options page', () => {
 
   test('context menu falls back to the options page where scripts cannot run', async () => {
     const pagePromise = browser.context.waitForEvent('page', { predicate: (p) => p.url().startsWith(OPTIONS_URL) });
-    await sw().evaluate(() => self.handleMenuClick({ menuItemId: 'wr-add-rule', selectionText: 'kiwi' }, { id: -1 }));
+    await sw().evaluate(() => self.WRBackground.handleMenuClick({ menuItemId: 'wr-add-rule', selectionText: 'kiwi' }, { id: -1 }));
     const options = await pagePromise;
     await H.waitFor(() => options.evaluate(() => document.activeElement?.classList.contains('r-to')));
     const focusedFrom = await options.evaluate(() => document.activeElement.closest('tr').querySelector('.r-from').value);
@@ -295,7 +295,7 @@ describe('background, popup and options page', () => {
     const toggle = () =>
       sw().evaluate(async (id) => {
         const tab = await chrome.tabs.get(id);
-        await self.handleMenuClick({ menuItemId: 'wr-toggle-site' }, tab);
+        await self.WRBackground.handleMenuClick({ menuItemId: 'wr-toggle-site' }, tab);
       }, tabId);
 
     await toggle();

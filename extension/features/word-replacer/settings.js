@@ -61,6 +61,20 @@
   }
 
   /**
+   * Hostname of an http(s) URL; '' for pages that cannot be switched per site.
+   * @param {string} url
+   * @returns {string}
+   */
+  function siteHostname(url) {
+    try {
+      const u = new URL(url);
+      return u.protocol === 'http:' || u.protocol === 'https:' ? u.hostname : '';
+    } catch (_) {
+      return '';
+    }
+  }
+
+  /**
    * Disabled-site entries that cover a hostname: the site itself or one of its parent domains
    * (e.g. "google.com" covers "mail.google.com").
    * @param {{disabledSites?: string[]}} settings
@@ -289,6 +303,7 @@
     defaultSettings,
     makeRuleId,
     normalizeSite,
+    siteHostname,
     matchingSites,
     isSiteDisabled,
     setSiteDisabled,

@@ -1,5 +1,5 @@
 /**
- * settings.test.js — Unit tests for extension/src/shared/settings.js (node:test, no dependencies).
+ * settings.test.js — Unit tests for extension/features/word-replacer/settings.js (node:test, no dependencies).
  *
  * Purpose: verify sanitizing, site matching, rule upsert/merge and the portable rules-file format
  * (including the bundled extension/rules.json shipped in the repo).
@@ -10,7 +10,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const S = require('../../extension/src/shared/settings.js');
+const S = require('../../extension/features/word-replacer/settings.js');
 
 test('defaults: enabled, all surfaces on, no sites, no rules', () => {
   const d = S.defaultSettings();

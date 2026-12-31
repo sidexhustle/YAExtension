@@ -15,7 +15,7 @@
     "<all_urls>"
   ],
   "background": {
-    "service_worker": "src/background.js"
+    "service_worker": "core/background.js"
   },
   "content_scripts": [
     {
@@ -27,7 +27,7 @@
       "match_about_blank": true,
       "match_origin_as_fallback": true,
       "js": [
-        "src/shadow-hook.js"
+        "features/word-replacer/shadow-hook.js"
       ],
       "world": "MAIN"
     },
@@ -40,9 +40,19 @@
       "match_about_blank": true,
       "match_origin_as_fallback": true,
       "js": [
-        "src/shared/engine.js",
-        "src/shared/settings.js",
-        "src/content.js"
+        "features/word-replacer/engine.js",
+        "features/word-replacer/settings.js",
+        "features/word-replacer/content.js"
+      ]
+    },
+    {
+      "matches": [
+        "https://leetcode.com/*"
+      ],
+      "run_at": "document_idle",
+      "js": [
+        "core/features.js",
+        "features/leetcode/content.js"
       ]
     }
   ],
@@ -57,7 +67,7 @@
     }
   },
   "options_ui": {
-    "page": "options/options.html",
+    "page": "features/word-replacer/options/options.html",
     "open_in_tab": true
   },
   "icons": {

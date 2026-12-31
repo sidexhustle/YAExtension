@@ -133,7 +133,7 @@ async function main() {
       for (const [k, v] of failures) console.log(`✖ ${k}: expected ${JSON.stringify(v)}, got ${JSON.stringify(report[k])}`);
     }
   } catch (e) {
-    console.log(`✖ ${e.message} — Vivaldi may ignore --load-extension; check manually (see README).`);
+    console.log(`✖ ${e.message} — Vivaldi may ignore --load-extension; check manually (see MANUAL.md).`);
   } finally {
     for (const pid of smokePids(marker)) {
       try {

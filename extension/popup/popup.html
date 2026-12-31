@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- popup.html — Toolbar popup: global on/off, per-site on/off, live count, link to options. -->
+<!-- popup.html — Toolbar popup: global on/off, per-site on/off, live count, link to options, extra tools. -->
 <html lang="en">
   <head>
     <meta charset="utf-8" />
@@ -28,8 +28,21 @@
 
     <button id="openOptions" type="button">Manage rules…</button>
 
-    <script src="../src/shared/engine.js"></script>
-    <script src="../src/shared/settings.js"></script>
+    <section id="leetcode" hidden>
+      <h2>This LeetCode problem</h2>
+      <button id="copyMarkdown" type="button">Copy Markdown link</button>
+      <button id="copySubmission" type="button">Copy latest submission link</button>
+      <textarea id="copyText" rows="3" aria-label="Copied text, editable" spellcheck="false" hidden></textarea>
+      <p id="copyStatus" class="muted" role="status"></p>
+    </section>
+
+    <h2>Other tools</h2>
+    <div id="features"></div>
+
+    <script src="../features/word-replacer/engine.js"></script>
+    <script src="../features/word-replacer/settings.js"></script>
+    <script src="../core/features.js"></script>
+    <script src="../features/leetcode/popup.js"></script>
     <script src="popup.js"></script>
   </body>
 </html>
