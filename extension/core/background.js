@@ -1,9 +1,10 @@
 /**
  * core/background.js — The extension's only service worker (Chromium allows just one).
  *
- * Purpose: loads the background part of each tool and does what all tools share. On
- * install/update/reload it lets the tools set themselves up, then injects the content scripts into
- * tabs that are already open, so you never have to refresh pages.
+ * Purpose: loads the background part of each tool and does what all tools share. After an
+ * install, update or reload it lets the tools set themselves up, then injects the content scripts
+ * into tabs that are already open, so you never have to refresh pages. It cannot send network
+ * requests: the manifest's content security policy blocks them (AGENTS.md, section 1).
  */
 importScripts(
   '../features/word-replacer/engine.js',
@@ -11,16 +12,29 @@ importScripts(
   '../features/word-replacer/background.js'
 );
 
+const VERSION = chrome.runtime.getManifest().version;
+const SET_UP_KEY = 'wr.setUpVersion'; // the version that was set up last
+let setUpRun = null;
+
 // Event listeners must be registered synchronously at top level (MV3 service worker rule).
-chrome.runtime.onInstalled.addListener((details) => {
-  handleInstalled(details).catch((e) => console.error('[Extension] install handling failed', e));
+chrome.runtime.onInstalled.addListener(setUpOnce);
+// The browser does not announce an update when the folder was replaced while it was closed.
+chrome.storage.local.get(SET_UP_KEY).then((data) => {
+  if (data[SET_UP_KEY] !== VERSION) setUpOnce();
 });
 
+/** Runs the setup at most once per start of this worker, whichever trigger comes first. */
+function setUpOnce() {
+  setUpRun ??= setUp().catch((e) => console.error('[Extension] setup failed', e));
+}
+
 /** Sets up every tool, then updates the open tabs. */
-async function handleInstalled(details) {
+async function setUp() {
   await chrome.contextMenus.removeAll();
-  await self.WRBackground.setup();
-  if (details.reason === 'install' || details.reason === 'update') await injectIntoOpenTabs();
+  // A problem in one tool must not stop the others or the injection below.
+  await self.WRBackground.setup().catch((e) => console.error('[Word Replacer] setup failed', e));
+  await injectIntoOpenTabs();
+  await chrome.storage.local.set({ [SET_UP_KEY]: VERSION });
 }
 
 /** Injects each manifest content script into the open http(s)/file tabs that its `matches` cover. */

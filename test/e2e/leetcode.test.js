@@ -13,15 +13,6 @@ const assert = require('node:assert/strict');
 const H = require('./harness.js');
 
 const LABEL = '[data-wr-dislikes]';
-const POPUP_URL = `chrome-extension://${H.EXTENSION_ID}/popup/popup.html`;
-const PAGE = `<!doctype html><title>LeetCode</title><div id="app"></div><script>
-  window.showButtons = () => {
-    document.getElementById('app').innerHTML =
-      '<div><button data-e2e-locator="like-button"><div><svg class="fa-thumbs-up"></svg></div><div>71.8K</div></button>' +
-      '<button id="down"><div><svg class="fa-thumbs-down"></svg></div></button></div>';
-  };
-  if (location.pathname.startsWith('/problems/')) showButtons();
-</script>`;
 
 describe('LeetCode tools', () => {
   let browser;
@@ -35,14 +26,14 @@ describe('LeetCode tools', () => {
     browser = await H.launch();
     await browser.context.route('https://leetcode.com/**', async (route) => {
       const req = route.request();
-      if (!req.url().includes('/graphql')) return route.fulfill({ contentType: 'text/html', body: PAGE });
+      if (!req.url().includes('/graphql')) return route.fulfill({ contentType: 'text/html', body: H.fixture('leetcode.html') });
       const { query, variables } = req.postDataJSON();
       if (query.includes('questionSubmissionList')) {
         await new Promise((r) => setTimeout(r, submissionDelay));
         return route.fulfill({ json: { data: { questionSubmissionList: { submissions } } } });
       }
       return route.fulfill({
-        json: { data: { question: { title: 'House Robber II', dislikes: dislikes[variables.titleSlug] } } },
+        json: { data: { question: { title: 'House Robber II', dislikes: dislikes[variables.slug] } } },
       });
     });
   });
@@ -57,14 +48,6 @@ describe('LeetCode tools', () => {
     const page = await browser.context.newPage();
     await page.goto(`https://leetcode.com${path}`);
     return page;
-  }
-
-  /** Opens the popup for a page's tab and waits until it is ready. */
-  async function openPopup(page) {
-    const popup = await browser.context.newPage();
-    await popup.goto(`${POPUP_URL}?tabId=${await H.tabIdFor(browser.sw, page.url())}`);
-    await popup.waitForSelector('body.ready');
-    return popup;
   }
 
   /** Waits until pasting gives this text. */
@@ -110,8 +93,7 @@ describe('LeetCode tools', () => {
   test('the popup switch removes and restores the count', async () => {
     const page = await open('/problems/two-sum/');
     await expectCount(page, '2,698');
-    const popup = await browser.context.newPage();
-    await popup.goto(POPUP_URL);
+    const popup = await H.openPopup(browser, page);
     await popup.click('#feature-leetcodeDislikes');
     await expectCount(page, '');
     assert.equal(await page.getAttribute('#down', 'style'), '');
@@ -146,7 +128,7 @@ describe('LeetCode tools', () => {
 
   test('popup copies the problem as a clean Markdown link, and copies every edit of it', async () => {
     const page = await open('/problems/house-robber-ii/description/?envType=daily-question');
-    const popup = await openPopup(page);
+    const popup = await H.openPopup(browser, page);
     const link = '[House Robber II](https://leetcode.com/problems/house-robber-ii/)';
     assert.equal(await popup.isVisible('#copyText'), false);
     await popup.click('#copyMarkdown');
@@ -169,7 +151,7 @@ describe('LeetCode tools', () => {
 
   test('popup copies the latest submission link, or says why there is none', async () => {
     const page = await open('/problems/house-robber-ii/');
-    const popup = await openPopup(page);
+    const popup = await H.openPopup(browser, page);
     const link = 'https://leetcode.com/problems/house-robber-ii/submissions/1501/';
     submissions = [{ id: '1501' }];
     await popup.click('#copySubmission');
@@ -190,7 +172,7 @@ describe('LeetCode tools', () => {
 
   test('a slow answer never replaces what you typed in the meantime', async () => {
     const page = await open('/problems/house-robber-ii/');
-    const popup = await openPopup(page);
+    const popup = await H.openPopup(browser, page);
     await popup.click('#copyMarkdown');
     await popup.waitForSelector('#copyText');
     submissions = [{ id: '1501' }];
@@ -209,7 +191,7 @@ describe('LeetCode tools', () => {
 
   test('the copy buttons stay hidden away from LeetCode problems', async () => {
     const page = await open('/problemset/');
-    const popup = await openPopup(page);
+    const popup = await H.openPopup(browser, page);
     assert.equal(await popup.isVisible('#leetcode'), false);
     await popup.close();
     await page.close();

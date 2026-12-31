@@ -9,6 +9,7 @@
 (() => {
   'use strict';
 
+  const TAB_SCRIPTS = ['core/site-request.js', 'features/leetcode/api.js'];
   const PROBLEM_URL = /^https:\/\/leetcode\.com\/problems\/([a-z0-9-]+)/i;
   const TITLE_QUERY = 'query questionTitle($slug: String!) { question(titleSlug: $slug) { title } }';
   const SUBMISSION_QUERY =
@@ -19,22 +20,23 @@
   const $ = (id) => document.getElementById(id);
   let lastAction = 0;
 
-  /** Runs inside the LeetCode tab: sends a GraphQL query and returns its data. */
-  async function queryInPage(query, slug) {
-    const res = await fetch('/graphql/', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ query, variables: { slug } }),
-    });
-    return (await res.json()).data;
-  }
-
-  /** Sends a query from the tab; throws when LeetCode gives no usable answer. */
+  /**
+   * Sends a query from inside the tab; throws when there is no usable answer. If the tab has moved to
+   * another site since the popup opened, core/site-request.js refuses and nothing is sent.
+   */
   async function ask(tabId, query, slug) {
-    const results = await chrome.scripting
-      .executeScript({ target: { tabId }, func: queryInPage, args: [query, slug] })
-      .catch(() => null);
-    const data = results?.[0]?.result;
+    let data = null;
+    try {
+      await chrome.scripting.executeScript({ target: { tabId }, files: TAB_SCRIPTS });
+      const [answer] = await chrome.scripting.executeScript({
+        target: { tabId },
+        func: (text, variables) => globalThis.WRLeetCode.query(text, variables),
+        args: [query, { slug }],
+      });
+      data = answer.result;
+    } catch (_) {
+      /* the tab was closed or cannot be reached: same message */
+    }
     if (!data) throw new Error('LeetCode did not answer. Reload the page and try again.');
     return data;
   }

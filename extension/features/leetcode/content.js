@@ -1,8 +1,8 @@
 /**
  * features/leetcode/content.js — Shows the dislike count on LeetCode problem pages.
  *
- * Purpose: LeetCode shows the number of likes but hides the dislikes. This asks LeetCode's own
- * GraphQL API for the number and adds it to the dislike button. Runs only on leetcode.com
+ * Purpose: LeetCode shows the number of likes but hides the dislikes. This asks LeetCode (api.js)
+ * for the number and adds it to the dislike button. Runs only on leetcode.com
  * (leetcode.cn always reports 0 dislikes). It is matched on the whole site, not just /problems/,
  * because LeetCode opens problems without a page load.
  * Idea: https://github.com/bunnykek/LeetCode-Fix (independent implementation; that repo has no licence).
@@ -18,9 +18,10 @@
   const RETRY_MS = 30000;
   const UP = 'svg.fa-thumbs-up, [data-icon="thumbs-up"]';
   const DOWN = 'svg.fa-thumbs-down, [data-icon="thumbs-down"]';
-  const QUERY = 'query questionDislikes($titleSlug: String!) { question(titleSlug: $titleSlug) { dislikes } }';
+  const QUERY = 'query questionDislikes($slug: String!) { question(titleSlug: $slug) { dislikes } }';
 
   const Features = globalThis.WRFeatures;
+  const LeetCode = globalThis.WRLeetCode;
   const counts = new Map(); // slug -> dislikes
   const retryAt = new Map(); // slug -> time of the next allowed request
   let enabled = false;
@@ -43,18 +44,10 @@
 
   /** Requests the dislikes of a problem; failures are retried after RETRY_MS at the earliest. */
   async function fetchDislikes(slug) {
+    if (!enabled) return; // switched off since the click on like or dislike
     retryAt.set(slug, Date.now() + RETRY_MS);
-    try {
-      const res = await fetch('/graphql/', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ operationName: 'questionDislikes', query: QUERY, variables: { titleSlug: slug } }),
-      });
-      const dislikes = (await res.json())?.data?.question?.dislikes;
-      if (Number.isFinite(dislikes)) counts.set(slug, dislikes);
-    } catch (_) {
-      /* offline or blocked: retried later */
-    }
+    const dislikes = (await LeetCode.query(QUERY, { slug }))?.question?.dislikes;
+    if (Number.isFinite(dislikes)) counts.set(slug, dislikes);
     update();
   }
 
